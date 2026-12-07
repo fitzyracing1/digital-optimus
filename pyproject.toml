@@ -1,0 +1,50 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "digital-optimus"
+version = "0.1.0"
+description = "Desktop computer-use agent: see the screen, decide, act — dry-run by default."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Joshua Almeida" }]
+keywords = ["agent", "computer-use", "vision", "desktop", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+]
+dependencies = [
+    "offswitch>=0.1.0",
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+desktop = [
+    "mss>=9.0.0",
+    "pyautogui>=0.9.54",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+]
+
+[project.scripts]
+optimus = "optimus.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/optimus"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
