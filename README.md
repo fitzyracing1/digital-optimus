@@ -9,8 +9,8 @@ The same idea is written up as prior art in [fitzyracing1/universal-adapter](htt
 | Control | What it does |
 | --- | --- |
 | **Dry-run (default)** | Captures the screen and asks the model, but **never** sends mouse or keyboard input. Logs and saves annotated screenshots showing where it *would* click. |
-| **`--live`** | Real input, only after you type `YES` at the confirmation prompt. |
-| **[offswitch](https://github.com/fitzyracing1/offswitch)** | Before **every** step the loop calls `switch.check()`. Kill with `touch .offswitch/KILLED`, `offswitch kill`, or `OFFSWITCH_KILL=1`. |
+| **`--live`** | Real input, only with the `--live` flag **and** typing `YES` at a prompt in an interactive terminal. If stdin is not a terminal (piped input, scripts, CI), live mode is refused. |
+| **[offswitch](https://github.com/fitzyracing1/offswitch)** | The loop calls `switch.check()` twice per step: at the start of the step, before the screenshot, and again right before the act phase, after the model answers. Kill with `touch .offswitch/KILLED`, `offswitch kill`, or `OFFSWITCH_KILL=1`. A stop is written to the action log with `status: "killed"`. |
 | **Append-only log** | Every step is written to JSONL: time, goal, model reasoning, proposed action, dry-run vs live, screenshot paths. |
 
 Use a **dedicated test user** or VM. Do not point this at a session with production passwords or mail unless you accept full desktop control risk.
@@ -29,8 +29,10 @@ Dry-run (no input, safe default):
 
 ```bash
 export XAI_API_KEY=your_key_here   # never commit this; not logged by optimus
-optimus run --goal "Open Notepad and type hello"
+optimus run --goal "Open Notepad and type hello" --max-steps 5
 ```
+
+Dry-run never imports the input library (pyautogui). Only screenshots (mss) are used.
 
 Review `optimus-runs/actions.jsonl` and the `step-*-annotated.png` files under the run directory.
 
@@ -52,10 +54,14 @@ offswitch kill
 | Variable | Purpose |
 | --- | --- |
 | `XAI_API_KEY` | API key for xAI (OpenAI-compatible client). **Required** for real model calls. |
-| `OPTIMUS_MODEL` | Model name (default: `grok-2-vision-1212`). |
+| `OPTIMUS_MODEL` | Model name (default: `grok-4.7`, which accepts image input; the older `grok-2-vision-1212` has been retired by xAI). |
 | `OPTIMUS_API_BASE` | API base URL (default: `https://api.x.ai/v1`). |
 
-CLI flags: `--log`, `--run-dir`, `--model`, `--max-steps`, `--delay`.
+CLI flags: `--live`, `--log`, `--run-dir`, `--model`, `--max-steps` (default 10), `--delay` (default 1.0 s).
+
+Exit codes: `0` finished (done or max steps), `1` error (missing key, model error, missing desktop deps), `2` live mode not confirmed, `3` stopped by offswitch, `130` interrupted with Ctrl+C.
+
+Coordinates: the model answers with `x` and `y` as fractions from 0 to 1 of the screenshot. A value outside that range (for example pixels like `640`) is refused and logged as a model error instead of being clamped to a screen edge. `click` is accepted as another name for `tap`.
 
 ### Kill switch dependency
 

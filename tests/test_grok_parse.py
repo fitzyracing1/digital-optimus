@@ -19,3 +19,15 @@ def test_grok_requires_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(ValueError, match="XAI_API_KEY"):
         GrokVisionModel()
+
+def test_extract_json_with_surrounding_prose() -> None:
+    text = 'Here is my choice:\n```json\n{"reasoning":"x","action":{"type":"key","name":"enter"}}\n```\nDone.'
+    data = _extract_json(text)
+    assert data["action"]["name"] == "enter"
+
+
+def test_extract_json_rejects_non_object() -> None:
+    import json
+
+    with pytest.raises(json.JSONDecodeError):
+        _extract_json("[1, 2]")

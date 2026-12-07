@@ -20,10 +20,34 @@ def test_parse_rejects_unknown() -> None:
 
 
 def test_annotate_adds_marker() -> None:
-    from optimus.adapters.fake import _minimal_png
     from optimus.actions import Action
+    from optimus.adapters.fake import _minimal_png
 
     raw = _minimal_png()
     out = annotate_frame(raw, Action("tap", {"x": 0.5, "y": 0.5}))
     assert out != raw
     assert out[:8] == b"\x89PNG\r\n\x1a\n"
+
+def test_click_alias_maps_to_tap() -> None:
+    assert parse_action({"type": "click", "x": 0.1, "y": 0.2}).type == "tap"
+
+
+@pytest.mark.parametrize(
+    "obj",
+    [
+        {"type": "tap", "x": 640, "y": 300},  # pixels, not normalised
+        {"type": "tap", "x": "abc", "y": 0.5},
+        {"type": "tap", "x": float("nan"), "y": 0.5},
+        {"type": "tap", "x": 0.5},
+        {"type": "key", "name": ""},
+        {"type": "scroll", "clicks": "lots"},
+    ],
+)
+def test_parse_rejects_bad_values(obj) -> None:
+    with pytest.raises(ActionParseError):
+        parse_action(obj)
+
+
+def test_wait_and_scroll_are_capped() -> None:
+    assert parse_action({"type": "wait", "ms": 999_999}).get("ms") == 10_000
+    assert parse_action({"type": "scroll", "clicks": -500}).get("clicks") == -50

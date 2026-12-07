@@ -3,12 +3,11 @@
 
 from __future__ import annotations
 
-import io
 import struct
 import zlib
 
 from optimus.actions import Action, ActionResult, normalised_xy
-from optimus.adapters.base import CapturedFrame, ScreenAdapter
+from optimus.adapters.base import CapturedFrame
 
 # Minimal 64×48 RGB PNG (solid mid-gray).
 _W, _H = 64, 48

@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
-from optimus.actions import LOOP_ACTION_TYPES, Action, ActionResult, DESKTOP_PLATFORM
+from optimus.actions import DESKTOP_PLATFORM, LOOP_ACTION_TYPES, Action, ActionResult
 
 
 @dataclass(frozen=True)

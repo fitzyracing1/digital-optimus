@@ -4,7 +4,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -46,7 +46,7 @@ class StepLog:
         error: str | None = None,
     ) -> dict[str, Any]:
         self._seq += 1
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         record = {
             "seq": self._seq,
             "time": now.isoformat(timespec="seconds").replace("+00:00", "Z"),

@@ -10,8 +10,8 @@ from offswitch import KilledError, OffSwitch
 
 from optimus.actions import Action
 from optimus.adapters.fake import FakeScreenAdapter
-from optimus.loop import OptimusLoop, RunConfig
 from optimus.log import StepLog
+from optimus.loop import OptimusLoop, RunConfig
 from optimus.vision.base import ModelDecision
 from optimus.vision.fake import FakeVisionModel
 

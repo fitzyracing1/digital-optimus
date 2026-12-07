@@ -11,11 +11,11 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-from optimus.actions import Action, ActionParseError, parse_action
+from optimus.actions import ActionParseError, parse_action
 from optimus.vision.base import ModelDecision
 
 DEFAULT_BASE_URL = "https://api.x.ai/v1"
-DEFAULT_MODEL = "grok-2-vision-1212"
+DEFAULT_MODEL = "grok-4.7"
 
 SYSTEM_PROMPT = """You are a desktop computer-use agent. You see a screenshot and must choose exactly one next action to work toward the user's goal.
 
@@ -36,11 +36,21 @@ Return one action per turn. Do not invent types outside this list."""
 
 
 def _extract_json(text: str) -> dict[str, Any]:
+    """Parse the model's JSON reply, tolerating markdown fences and surrounding prose."""
     text = text.strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*", "", text)
         text = re.sub(r"\s*```$", "", text)
-    return json.loads(text)
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end <= start:
+            raise
+        data = json.loads(text[start : end + 1])
+    if not isinstance(data, dict):
+        raise json.JSONDecodeError("expected a JSON object", text, 0)
+    return data
 
 
 class GrokVisionModel:
