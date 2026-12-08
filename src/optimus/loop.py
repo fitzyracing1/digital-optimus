@@ -12,10 +12,14 @@ from offswitch import KilledError, OffSwitch
 
 from optimus.adapters.base import ScreenAdapter
 from optimus.annotate import save_annotated
+from optimus.guard import CollectOnlyGuard
 from optimus.log import StepLog
+from optimus.results import ResultsRecorder
 from optimus.vision.base import VisionModel
 
 logger = logging.getLogger(__name__)
+
+MAX_REFUSALS = 3
 
 
 @dataclass
@@ -25,6 +29,11 @@ class RunConfig:
     step_delay_s: float = 1.0
     dry_run: bool = True
     run_dir: Path | None = None
+    seed: str | None = None
+    collect_only: bool = False
+    blocked_terms: tuple[str, ...] = ()
+    output_fields: tuple[str, ...] = ()
+    max_results: int | None = None
 
     def __post_init__(self) -> None:
         if self.max_steps < 1:
@@ -50,8 +59,20 @@ class OptimusLoop:
         """Run until done, kill switch, model error, or max_steps. Returns exit reason."""
         run_dir = config.run_dir or Path("optimus-runs") / _timestamp_dir()
         run_dir.mkdir(parents=True, exist_ok=True)
+        recorder = ResultsRecorder(run_dir, config.output_fields)
+        try:
+            return self._run(config, run_dir, recorder)
+        finally:
+            if recorder.count or config.output_fields:
+                recorder.export()
+
+    def _run(self, config: RunConfig, run_dir: Path, recorder: ResultsRecorder) -> str:
         mode = "dry-run" if config.dry_run else "live"
         recent: list[str] = []
+        guard = CollectOnlyGuard(config.blocked_terms) if config.collect_only else None
+        refused_count = 0
+        results_count = 0
+        reason = "max_steps"
 
         for step in range(1, config.max_steps + 1):
             step_start = time.monotonic()
@@ -120,8 +141,10 @@ class OptimusLoop:
                     screenshot_path=str(shot_path),
                     annotated_path=annotated_path,
                     status="done",
+                    seed=config.seed,
                 )
-                return str(action.get("reason") or decision.reasoning or "done")
+                reason = str(action.get("reason") or decision.reasoning or "done")
+                break
 
             # 4. Kill switch again, right before the act phase (the model call
             #    can take a long time, and a human may have killed meanwhile).
@@ -131,43 +154,93 @@ class OptimusLoop:
                     annotated_path,
                 )
 
-            # 5. Act (live only). Dry-run never reaches the adapter's act().
-            executed = False
-            status = "dry-run"
-            err: str | None = None
-            if not config.dry_run:
-                status = "ok"
-                try:
-                    result = self.adapter.act(action)
-                    executed = bool(result.accepted)
-                    if not result.accepted:
-                        status = "error"
-                        err = result.error
-                except Exception as exc:  # noqa: BLE001 - log any input failure; KilledError is a BaseException
-                    status = "error"
-                    err = str(exc)
-                    logger.error("act failed at step %s: %s", step, exc)
+            # 5a. Collect-only guard: refuse input aimed at apply/submit/sign in.
+            refusal = guard.check(action, decision.reasoning, decision.target) if guard is not None else None
+            if refusal is not None:
+                refused_count += 1
+                logger.warning("step %s refused: %s", step, refusal)
+                self.log.append_step(
+                    goal=config.goal,
+                    step=step,
+                    reasoning=decision.reasoning,
+                    action=action.to_json(),
+                    mode=mode,
+                    executed=False,
+                    screenshot_path=str(shot_path),
+                    annotated_path=annotated_path,
+                    status="refused",
+                    error=refusal,
+                    seed=config.seed,
+                )
+                recent.append(f"REFUSED {action.type}: {refusal}")
+                recent = recent[-5:]
+                if refused_count >= MAX_REFUSALS:
+                    reason = "too many refused actions"
+                    break
 
-            self.log.append_step(
-                goal=config.goal,
-                step=step,
-                reasoning=decision.reasoning,
-                action=action.to_json(),
-                mode=mode,
-                executed=executed,
-                screenshot_path=str(shot_path),
-                annotated_path=annotated_path,
-                status=status,
-                error=err,
-            )
-            recent.append(f"{action.type}: {decision.reasoning}")
-            recent = recent[-5:]
+            # 5b. record: write a finding to the run folder. Not desktop input,
+            #     so it is carried out in dry-run as well as live.
+            elif action.type == "record":
+                stored = recorder.record(dict(action.get("data") or {}), step=step)
+                if stored:
+                    results_count += 1
+                self.log.append_step(
+                    goal=config.goal,
+                    step=step,
+                    reasoning=decision.reasoning,
+                    action=action.to_json(),
+                    mode=mode,
+                    executed=stored,
+                    screenshot_path=str(shot_path),
+                    annotated_path=annotated_path,
+                    status="recorded" if stored else "duplicate",
+                    seed=config.seed,
+                )
+                recent.append(f"record: {decision.reasoning}")
+                recent = recent[-5:]
+                if config.max_results and results_count >= config.max_results:
+                    reason = f"collected {results_count} results"
+                    break
+
+            # 5c. Act (live only). Dry-run never reaches the adapter's act().
+            else:
+                executed = False
+                status = "dry-run"
+                err: str | None = None
+                if not config.dry_run:
+                    status = "ok"
+                    try:
+                        result = self.adapter.act(action)
+                        executed = bool(result.accepted)
+                        if not result.accepted:
+                            status = "error"
+                            err = result.error
+                    except Exception as exc:  # noqa: BLE001 - log any input failure; KilledError is a BaseException
+                        status = "error"
+                        err = str(exc)
+                        logger.error("act failed at step %s: %s", step, exc)
+
+                self.log.append_step(
+                    goal=config.goal,
+                    step=step,
+                    reasoning=decision.reasoning,
+                    action=action.to_json(),
+                    mode=mode,
+                    executed=executed,
+                    screenshot_path=str(shot_path),
+                    annotated_path=annotated_path,
+                    status=status,
+                    error=err,
+                    seed=config.seed,
+                )
+                recent.append(f"{action.type}: {decision.reasoning}")
+                recent = recent[-5:]
 
             elapsed = time.monotonic() - step_start
             if config.step_delay_s > elapsed:
                 time.sleep(config.step_delay_s - elapsed)
 
-        return "max_steps"
+        return reason
 
     def _killed(self) -> bool:
         try:

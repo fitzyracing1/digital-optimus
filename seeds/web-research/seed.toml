@@ -1,0 +1,46 @@
+schema_version = 1
+id = "org.digitaloptimus.web-research"
+name = "Web Research"
+version = "0.1.0"
+description = "Collect facts about a topic from the web, with sources."
+capabilities = ["screen.capture", "results.record"]
+permissions = []
+
+goal = """
+Research this topic in the web browser: "${topic}".
+Read a few different sources. For each useful fact, record it with a `record` action, including the
+source name and URL. Collect up to ${count} facts from at least ${min_sources} different sources, then answer `done`.
+"""
+
+[start]
+url = "https://duckduckgo.com/?q=${topic}"
+
+[params.topic]
+type = "str"
+required = true
+description = "What to research"
+
+[params.count]
+type = "int"
+default = 8
+description = "How many facts to collect"
+
+[params.min_sources]
+type = "int"
+default = 2
+description = "Minimum number of different sources"
+
+[limits]
+max_steps = 30
+
+[output]
+fields = ["fact", "source", "url", "date"]
+
+[stop]
+collect_only = true
+rules = [
+  "Never sign in, sign up, buy anything, or submit forms other than a search box.",
+  "Never send messages or post comments.",
+  "Collect only: read pages and record facts with their sources.",
+]
+blocked_terms = ["comment", "post reply"]

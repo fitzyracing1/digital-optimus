@@ -1,0 +1,52 @@
+schema_version = 1
+id = "org.digitaloptimus.company-careers"
+name = "Company Careers"
+version = "0.1.0"
+description = "Check one company's careers page for openings that match a role."
+capabilities = ["screen.capture", "results.record"]
+permissions = []
+
+goal = """
+On the careers page of ${company}, look for open positions matching "${role}".
+Use the page's own search or filters if there are some. Open a matching posting only to read its
+details, and record each match with a `record` action. Collect up to ${count} matches, then answer `done`.
+"""
+
+[start]
+url = "${careers_url}"
+
+[params.company]
+type = "str"
+required = true
+description = "Company name"
+
+[params.careers_url]
+type = "str"
+required = true
+description = "URL of the company's careers page"
+
+[params.role]
+type = "str"
+default = "engineer"
+description = "Role or keywords to match"
+
+[params.count]
+type = "int"
+default = 10
+description = "How many matching openings to collect"
+
+[limits]
+max_steps = 30
+
+[output]
+fields = ["title", "company", "location", "salary", "url", "date_posted"]
+
+[stop]
+collect_only = true
+rules = [
+  "Never click Apply or Submit on a posting.",
+  "Never sign in, sign up, or create a candidate account.",
+  "Never fill in personal information or upload a resume.",
+  "Never contact recruiters.",
+  "Collect only: read openings and record them.",
+]

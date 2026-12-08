@@ -1,0 +1,58 @@
+schema_version = 1
+id = "org.digitaloptimus.find-jobs"
+name = "Find Jobs"
+version = "0.1.0"
+description = "Search a job board for a role and location and collect the top listings."
+capabilities = ["screen.capture", "results.record"]
+permissions = []
+
+goal = """
+In the web browser, search ${board} for "${role}" jobs in "${location}".
+Open listings one at a time to read their details, and record each one with a `record` action.
+Collect up to ${count} distinct listings, then answer `done`.
+"""
+
+[start]
+url = "${board_url}"
+
+[params.role]
+type = "str"
+default = "software engineer"
+description = "Job title or keywords to search for"
+
+[params.location]
+type = "str"
+default = "remote"
+description = "City, region, or 'remote'"
+
+[params.board]
+type = "str"
+default = "LinkedIn Jobs"
+description = "Job board name, e.g. 'LinkedIn Jobs' or 'Indeed'"
+
+[params.board_url]
+type = "str"
+default = "https://www.linkedin.com/jobs/"
+description = "Job board URL (https://www.indeed.com/ for Indeed)"
+
+[params.count]
+type = "int"
+default = 10
+description = "How many listings to collect"
+
+[limits]
+max_steps = 40
+step_delay_s = 1.0
+
+[output]
+fields = ["title", "company", "location", "salary", "url", "date_posted"]
+
+[stop]
+collect_only = true
+rules = [
+  "Never click Apply, Easy Apply, Quick Apply, or Submit.",
+  "Never sign in, sign up, or create an account. If a sign-in wall blocks the listings, record nothing more and answer done.",
+  "Never fill in personal information (name, email, phone, resume).",
+  "Never message recruiters or employers.",
+  "Collect only: read listings and record them.",
+]

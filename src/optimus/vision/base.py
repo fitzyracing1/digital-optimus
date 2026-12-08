@@ -14,6 +14,9 @@ class ModelDecision:
     reasoning: str
     action: Action
     done: bool = False
+    # Optional element the model says it is acting on, e.g. "Apply now button".
+    # Used by the collect-only guard. Not part of the action itself.
+    target: str | None = None
 
 
 @runtime_checkable

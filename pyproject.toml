@@ -48,3 +48,8 @@ pythonpath = ["src"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+[tool.hatch.build.targets.wheel.force-include]
+"seeds" = "optimus/_seeds"
+
+[tool.hatch.build.targets.sdist]
+include = ["src/optimus", "seeds", "tests", "README.md", "LICENSE"]

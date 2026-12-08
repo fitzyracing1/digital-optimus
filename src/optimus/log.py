@@ -44,6 +44,7 @@ class StepLog:
         annotated_path: str | None = None,
         status: str = "ok",
         error: str | None = None,
+        seed: str | None = None,
     ) -> dict[str, Any]:
         self._seq += 1
         now = datetime.now(UTC)
@@ -62,6 +63,8 @@ class StepLog:
             "status": status,
             "error": error,
         }
+        if seed is not None:
+            record["seed"] = seed
         self._fp.write(json.dumps(record, separators=(",", ":"), default=str) + "\n")
         self._fp.flush()
         return record

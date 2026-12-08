@@ -22,7 +22,7 @@ SYSTEM_PROMPT = """You are a desktop computer-use agent. You see a screenshot an
 Coordinates x and y are normalised from 0 to 1 relative to the screenshot (0,0 is top-left).
 
 Reply with ONLY a single JSON object (no markdown fences), with this shape:
-{"reasoning":"one short sentence","action":{"type":"tap|type_text|key|scroll|wait|done",...},"done":false}
+{"reasoning":"one short sentence","action":{"type":"tap|type_text|key|scroll|wait|record|done",...},"target":"name of the button/link/field you act on","done":false}
 
 Allowed action types:
 - tap: x, y (required); optional button left|right|middle
@@ -30,6 +30,7 @@ Allowed action types:
 - key: name (e.g. enter, escape, or cmd+c style hotkeys with +)
 - scroll: clicks (negative=down), optional x, y for pointer position
 - wait: ms (milliseconds, max 5000)
+- record: data (an object of facts you can read on the screen). Saves a finding to the run's results file. Not input to the desktop.
 - done: optional reason (set done true when the goal is complete)
 
 Return one action per turn. Do not invent types outside this list."""
@@ -143,6 +144,14 @@ class GrokVisionModel:
             action = parse_action(action_obj)
             if action.type == "done":
                 done = True
-            return ModelDecision(reasoning=reasoning, action=action, done=done)
+            target = parsed.get("target")
+            if target is None and isinstance(action_obj, dict):
+                target = action_obj.get("target")
+            return ModelDecision(
+                reasoning=reasoning,
+                action=action,
+                done=done,
+                target=str(target) if target is not None else None,
+            )
         except (json.JSONDecodeError, ActionParseError, KeyError, TypeError) as exc:
             raise RuntimeError(f"could not parse model JSON: {exc}; raw={content[:300]!r}") from exc

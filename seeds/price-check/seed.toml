@@ -1,0 +1,40 @@
+schema_version = 1
+id = "org.digitaloptimus.price-check"
+name = "Price Check"
+version = "0.1.0"
+description = "Collect a product's price from a few online stores."
+capabilities = ["screen.capture", "results.record"]
+permissions = []
+
+goal = """
+Find the current price of "${product}" at ${stores} different online stores.
+For each store, record the price with a `record` action (store, product name as listed, price,
+currency, availability, URL). Then answer `done`.
+"""
+
+[start]
+url = "https://www.google.com/search?q=${product}+price"
+
+[params.product]
+type = "str"
+required = true
+description = "Product to price"
+
+[params.stores]
+type = "int"
+default = 3
+description = "How many stores to check"
+
+[limits]
+max_steps = 30
+
+[output]
+fields = ["store", "product", "price", "currency", "availability", "url"]
+
+[stop]
+collect_only = true
+rules = [
+  "Never add to cart, check out, buy, or place an order.",
+  "Never sign in or enter payment or personal details.",
+  "Collect only: read prices and record them.",
+]

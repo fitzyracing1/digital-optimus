@@ -15,8 +15,13 @@ LOOP_ACTION_TYPES = frozenset({
     "key",
     "scroll",
     "wait",
+    "record",
     "done",
 })
+
+# Actions that never touch the desktop. They are handled by the loop itself and
+# are allowed in dry-run too.
+NON_INPUT_ACTION_TYPES = frozenset({"record", "done"})
 
 # The task brief says "click"; universal-adapter calls the same action "tap". Accept both.
 ALIASES: dict[str, str] = {
@@ -24,6 +29,7 @@ ALIASES: dict[str, str] = {
     "type": "type_text",
     "press": "key",
     "hotkey": "key",
+    "note": "record",
 }
 
 REQUIRED: dict[str, tuple[str, ...]] = {
@@ -32,7 +38,11 @@ REQUIRED: dict[str, tuple[str, ...]] = {
     "key": ("name",),
     "scroll": ("clicks",),
     "wait": ("ms",),
+    "record": ("data",),
 }
+
+MAX_RECORD_FIELDS = 40
+MAX_RECORD_VALUE = 2000
 
 MAX_WAIT_MS = 10_000
 MAX_SCROLL_CLICKS = 50
@@ -121,6 +131,20 @@ def parse_action(obj: Mapping[str, Any]) -> Action:
     elif typ == "type_text":
         if not isinstance(args["text"], str):
             args["text"] = str(args["text"])
+    elif typ == "record":
+        data = args["data"]
+        if not isinstance(data, Mapping) or not data:
+            raise ActionParseError("record needs a non-empty data object")
+        if len(data) > MAX_RECORD_FIELDS:
+            raise ActionParseError(f"record data has more than {MAX_RECORD_FIELDS} fields")
+        clean: dict[str, Any] = {}
+        for k, v in data.items():
+            if isinstance(v, (dict, list)):
+                v = str(v)
+            if isinstance(v, str) and len(v) > MAX_RECORD_VALUE:
+                v = v[:MAX_RECORD_VALUE]
+            clean[str(k)] = v
+        args["data"] = clean
     elif typ == "key":
         name = args["name"]
         if not isinstance(name, str) or not name.strip():
@@ -151,4 +175,8 @@ def describe_action(action: Action) -> str:
         return f"key {action.get('name')}"
     if t == "wait":
         return f"wait {action.get('ms')} ms"
+    if t == "record":
+        data = action.get("data") or {}
+        first = next(iter(data.values()), "")
+        return f"record {str(first)[:40]!r}"
     return t
