@@ -1,0 +1,52 @@
+schema_version = 1
+id = "org.digitaloptimus.remote-jobs"
+name = "Remote Jobs"
+version = "0.1.0"
+description = "Find remote roles for a keyword and collect the top listings."
+capabilities = ["screen.capture", "results.record"]
+permissions = []
+
+goal = """
+In the web browser, on ${board}, search for remote "${keyword}" jobs.
+Only record listings that are marked remote. Record each one with a `record` action.
+Collect up to ${count} distinct listings, then answer `done`.
+"""
+
+[start]
+url = "${board_url}"
+
+[params.keyword]
+type = "str"
+default = "python developer"
+description = "Keyword or role"
+
+[params.board]
+type = "str"
+default = "Indeed"
+description = "Job board name"
+
+[params.board_url]
+type = "str"
+default = "https://www.indeed.com/"
+description = "Job board URL"
+
+[params.count]
+type = "int"
+default = 10
+description = "How many listings to collect"
+
+[limits]
+max_steps = 40
+
+[output]
+fields = ["title", "company", "location", "salary", "url", "date_posted"]
+
+[stop]
+collect_only = true
+rules = [
+  "Never click Apply, Easy Apply, Quick Apply, or Submit.",
+  "Never sign in, sign up, or create an account.",
+  "Never fill in personal information (name, email, phone, resume).",
+  "Never message recruiters or employers.",
+  "Collect only: read listings and record them.",
+]
